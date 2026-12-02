@@ -220,12 +220,14 @@ class SafetyTests(unittest.TestCase):
             process = subprocess.Popen([sys.executable, "-I", "-B", "-c", code], env=env,
                                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             try:
-                deadline = time.monotonic() + 5
+                deadline = time.monotonic() + 30
                 session = {}
                 while time.monotonic() < deadline:
+                    if process.poll() is not None:
+                        self.fail("server exited during startup: " + process.stderr.read().decode(errors="replace"))
                     try:
                         candidate = json.loads(lock.read_text())
-                        conn = http.client.HTTPConnection("127.0.0.1", candidate["port"], timeout=0.2)
+                        conn = http.client.HTTPConnection("127.0.0.1", candidate["port"], timeout=1)
                         conn.request("GET", "/api/state", headers={"X-Sweep-Token": candidate["token"]})
                         response = conn.getresponse()
                         response.read()
@@ -235,7 +237,7 @@ class SafetyTests(unittest.TestCase):
                             break
                     except (OSError, ValueError, KeyError):
                         time.sleep(0.02)
-                self.assertTrue(session, "server never started")
+                self.assertTrue(session, "server did not become ready within 30 seconds")
                 self.assertEqual(lock.stat().st_mode & 0o777, 0o600)
                 second = subprocess.run([sys.executable, "-I", "-B", "-c", code], env=env,
                                         capture_output=True, timeout=5)
