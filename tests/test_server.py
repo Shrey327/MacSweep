@@ -255,7 +255,8 @@ class SafetyTests(unittest.TestCase):
                 process.stderr.close()
 
     def start_http(self):
-        server = self.s.LocalServer(("127.0.0.1", 0), self.s.Handler)
+        with patch.object(self.s.socket, "getfqdn", side_effect=AssertionError("unexpected DNS lookup")):
+            server = self.s.LocalServer(("127.0.0.1", 0), self.s.Handler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(server.server_close)

@@ -23,6 +23,7 @@ import threading
 import time
 import webbrowser
 import socket
+import socketserver
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -1509,6 +1510,10 @@ class LocalServer(ThreadingHTTPServer):
     def __init__(self, address, handler):
         self.slots = threading.BoundedSemaphore(16)
         super().__init__(address, handler)
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.socket.getsockname()[:2]
 
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):
