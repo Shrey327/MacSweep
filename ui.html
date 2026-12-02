@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac Sweep</title>
+<style>
+:root{
+  --bg:#E7E7E9; --card:#FFFFFF; --card-2:#F4F4F5; --ink:#0A0A0A; --ink-2:#505055; --ink-3:#8E8E93; --line:#E2E2E5;
+  --band:#0A0A0A; --band-card:#151517; --band-card-2:#1D1D20; --band-line:#2A2A2E; --band-ink:#F5F5F7; --band-ink-2:#A1A1A6; --band-ink-3:#6C6C72;
+  --accent:#FF5A1F; --accent-2:#FF8A3D; --accent-soft:rgba(255,90,31,.14);
+  --safe:#34C77B; --caution:#FFB020; --risky:#FF4D2E;
+  --display:"Avenir Next","Avenir","Futura",system-ui,sans-serif;
+  --body:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  --r-xl:30px; --r-lg:24px; --r-md:18px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#1A1A1C; --card:#232326; --card-2:#2B2B2F; --ink:#F5F5F7; --ink-2:#B3B3B8; --ink-3:#7C7C82; --line:#323236;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--body);-webkit-font-smoothing:antialiased;min-height:100vh;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:12px}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+
+/* backdrop */
+.glow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.glow i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.75}
+.glow .g1{width:520px;height:620px;left:38%;top:-160px;background:radial-gradient(circle,#FFB347 0%,#FF7A1A 45%,transparent 70%)}
+.glow .g2{width:420px;height:420px;left:58%;top:180px;background:radial-gradient(circle,#FFD9A0 0%,transparent 70%);opacity:.6}
+.glow .g3{width:380px;height:380px;left:-120px;top:420px;background:radial-gradient(circle,#C9CCD6 0%,transparent 70%);opacity:.7}
+.dots{position:fixed;inset:0;pointer-events:none;z-index:0;background-image:radial-gradient(rgba(0,0,0,.09) 1px,transparent 1.2px);background-size:22px 22px;-webkit-mask-image:linear-gradient(#000 0%,transparent 70%);mask-image:linear-gradient(#000 0%,transparent 70%)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .glow i{opacity:.35} :root:not([data-theme="light"]) .dots{background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1.2px)}}
+.top-area{position:relative;z-index:1;padding:26px 36px 44px;max-width:1480px;margin:0 auto}
+
+/* top bar */
+.bar{display:flex;align-items:center;gap:14px}
+.circle{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);flex:none;transition:transform .15s}
+.circle:hover{transform:scale(1.05)}
+.circle:disabled{opacity:.4;transform:none;cursor:default}
+.circle.dark{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.circle svg{width:18px;height:18px}
+.brand{font:600 20px var(--display);letter-spacing:-.02em}
+.pills{display:flex;gap:4px;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;padding:4px;margin:0 auto}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pills{background:rgba(35,35,38,.7)}}
+.pill{padding:8px 18px;border-radius:999px;font-size:13px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+.pill[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.status{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink-2);min-width:0}
+.who{display:flex;align-items:center;gap:10px;margin-left:6px}
+.avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#1c1c1e,#55555b);color:#fff;display:grid;place-items:center;font:600 16px var(--display)}
+.who b{display:block;color:var(--ink);font-weight:600;font-size:13.5px;line-height:1.2}
+.who span{font-size:12px;color:var(--ink-3)}
+.scanpill{display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--card);padding:10px 15px;border-radius:999px;font-size:12.5px;white-space:nowrap}
+.scanpill svg{width:14px;height:14px}
+.scanpill[hidden]{display:none}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(360px,.95fr) 1.6fr;gap:28px;margin-top:40px;align-items:start}
+.hero h1{font:600 46px/1.05 var(--display);letter-spacing:-.035em;margin:0}
+.tabs2{display:flex;gap:8px;margin-top:16px}
+.ghostpill{padding:7px 16px;border-radius:999px;border:1px solid var(--ink);font-size:12.5px;font-weight:500}
+.ghostpill.off{border-color:var(--line);color:var(--ink-3)}
+.gauge-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:26px}
+.delta{font-size:13px;color:var(--ink-2);height:20px}
+.delta b{color:var(--accent);font-weight:600}
+.big{display:flex;align-items:flex-end;gap:10px;margin-top:2px}
+.big .n{font:600 96px/.84 var(--display);letter-spacing:-.065em}
+.big .u{font:600 26px/1 var(--display);letter-spacing:-.02em;margin-bottom:6px}
+.big .lbl{font-size:12px;color:var(--ink-3);line-height:1.3;margin-bottom:6px;white-space:nowrap}
+.gauge{width:196px;height:114px;flex:none;overflow:visible;margin-bottom:4px}
+.gauge .needle{transition:transform 1.1s cubic-bezier(.2,.8,.2,1);transform-origin:115px 115px}
+.gauge path{transition:stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1)}
+.mini2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}
+
+/* widgets */
+.w{position:relative;background:var(--card);border-radius:var(--r-xl);padding:20px 20px 18px;min-height:182px;display:flex;flex-direction:column;text-align:left;width:100%;transition:transform .2s;box-shadow:0 1px 0 rgba(0,0,0,.02),0 20px 40px -28px rgba(0,0,0,.25);overflow:hidden;isolation:isolate}
+.w:hover{transform:translateY(-2px)}
+.head{display:flex;justify-content:space-between;align-items:flex-start;position:relative}
+.ico{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--ink-2)}
+.ico svg{width:17px;height:17px}
+.arrow{width:38px;height:38px;border-radius:50%;background:var(--ink);color:var(--card);display:grid;place-items:center;flex:none}
+.arrow svg{width:15px;height:15px}
+.w .t{font-size:15px;font-weight:500;margin-top:14px}
+.foot{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:auto;padding-top:14px}
+.w .val{display:flex;align-items:baseline;gap:4px}
+.w .val b{font:600 36px/1 var(--display);letter-spacing:-.045em}
+.w .val small{font:600 13px var(--display);color:var(--ink-3)}
+.w .sub{font-size:12px;color:var(--ink-3);margin-top:5px}
+.w.active{color:#fff;background:#2b2b2e}
+.w.active::before{content:"";position:absolute;inset:-30%;z-index:-1;background:
+  radial-gradient(40% 50% at 25% 78%,var(--wc) 0%,transparent 70%),
+  radial-gradient(45% 45% at 82% 18%,#5B8CFF 0%,transparent 70%),
+  radial-gradient(50% 60% at 60% 92%,#F2C38B 0%,transparent 70%),#3a3a3e;filter:blur(26px)}
+.w.active .val small,.w.active .sub{color:rgba(255,255,255,.75)}
+.w.active .ico{border-color:rgba(255,255,255,.35);color:#fff}
+.w.active .arrow{background:#fff;color:#0A0A0A}
+.badge-dot{position:absolute;top:-4px;left:26px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font:700 10px/18px var(--body);text-align:center;box-shadow:0 0 0 3px var(--card)}
+.w.active .badge-dot{box-shadow:none}
+.viz-bars{display:flex;align-items:flex-end;gap:3px;height:36px}
+.viz-bars i{width:4px;border-radius:3px;background:currentColor}
+.viz-dots{display:flex;gap:5px;align-items:center;padding-bottom:6px}
+.viz-dots i{width:10px;height:10px;border-radius:50%;border:1.5px solid currentColor;opacity:.3}
+.viz-dots i.on{opacity:1;background:currentColor}
+.grid6{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+
+.sc{background:var(--card);border-radius:var(--r-lg);padding:18px;display:flex;flex-direction:column;min-height:150px;box-shadow:0 20px 40px -28px rgba(0,0,0,.25);text-align:left;width:100%}
+.sc .t{font-size:13.5px;line-height:1.25}
+.sc .v{font:600 32px/1 var(--display);letter-spacing:-.045em;white-space:nowrap}
+.sc .v small{font-size:14px;color:var(--ink-3);letter-spacing:-.01em;margin-left:2px}
+
+/* dark band */
+.band{position:relative;z-index:1;background:var(--band);color:var(--band-ink);border-radius:36px 36px 0 0;padding:34px 36px 150px;min-height:60vh}
+.band-inner{max-width:1480px;margin:0 auto}
+.handle{width:44px;height:5px;border-radius:5px;background:var(--band-line);margin:-18px auto 24px}
+.band-head{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.band-head h2{font:600 30px var(--display);letter-spacing:-.03em;margin:0}
+.count{display:flex;align-items:baseline;gap:7px;color:var(--band-ink-2);font-size:13px}
+.count b{font:600 28px var(--display);color:var(--band-ink);letter-spacing:-.03em}
+.band-tools{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.dpill{padding:9px 16px;border-radius:999px;border:1px solid var(--band-line);color:var(--band-ink-2);font-size:12.5px;white-space:nowrap}
+.dpill:hover{color:var(--band-ink);border-color:var(--band-ink-3)}
+.dpill[hidden]{display:none}
+.dsearch{display:flex;align-items:center;gap:8px;border:1px solid var(--band-line);border-radius:999px;padding:0 14px;min-width:230px}
+.dsearch svg{width:14px;height:14px;color:var(--band-ink-3)}
+.dsearch input{background:transparent;border:0;outline:0;color:var(--band-ink);font:inherit;font-size:13px;padding:9px 0;width:100%}
+.dsearch input::placeholder{color:var(--band-ink-3)}
+select.dsel{-webkit-appearance:none;appearance:none;background:transparent;border:1px solid var(--band-line);color:var(--band-ink-2);border-radius:999px;padding:9px 32px 9px 16px;font:inherit;font-size:12.5px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23A1A1A6' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;cursor:pointer}
+select.dsel option{background:#151517;color:#F5F5F7}
+.dbtn{background:var(--band-ink);color:var(--band);border-radius:999px;padding:9px 18px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.banner{margin-top:22px;display:flex;align-items:center;gap:16px;background:var(--band-card);border:1px solid var(--band-line);border-radius:var(--r-md);padding:16px 18px;color:var(--band-ink-2)}
+.banner p{margin:0;flex:1}
+.list{margin-top:22px;display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:24px minmax(0,1fr) 110px 100px 170px;gap:18px;align-items:center;padding:16px 22px;background:var(--band-card);border:1px solid transparent;border-radius:var(--r-md);cursor:pointer;transition:background .15s,border-color .15s,opacity .4s,transform .4s}
+.row:hover{background:var(--band-card-2)}
+.row.checked{border-color:rgba(255,90,31,.55);background:linear-gradient(90deg,rgba(255,90,31,.14),var(--band-card) 55%)}
+.row.gone{opacity:0;transform:translateY(-6px) scale(.985)}
+.row:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-md)}
+.chk{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--band-ink-3);display:grid;place-items:center;transition:all .15s}
+.chk svg{width:12px;height:12px;opacity:0;color:#fff}
+.row.checked .chk{background:var(--accent);border-color:var(--accent)}
+.row.checked .chk svg{opacity:1}
+.title{display:flex;align-items:baseline;gap:10px;min-width:0}
+.title strong{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title em{font-style:normal;color:var(--band-ink-3);font-size:12.5px;white-space:nowrap}
+.path{font:11.5px var(--mono);color:var(--band-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.reason{font-size:12.5px;color:var(--band-ink-2);margin-top:6px}
+.reason code{font:11.5px var(--mono);background:var(--band-card-2);border:1px solid var(--band-line);padding:1px 5px;border-radius:6px;color:var(--band-ink)}
+.row.risky .reason{color:#FF8B73}
+.used{font-size:12px;color:var(--band-ink-3);text-align:right;line-height:1.35}
+.used b{display:block;color:var(--band-ink-2);font-weight:500}
+.rb{white-space:nowrap;font-size:11.5px;font-weight:600;padding:5px 11px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--band-line);color:var(--band-ink-2)}
+.rb i{width:7px;height:7px;border-radius:50%}
+.rb.safe i{background:var(--safe)} .rb.caution i{background:var(--caution)} .rb.risky i{background:var(--risky)}
+.rb.risky{border-color:rgba(255,77,46,.5);color:#FF8B73}
+.rb.manual i{background:#3BA8FF}
+.chk.man{border-color:var(--band-line);color:var(--band-ink-2);background:var(--band-card-2)}
+.chk.man svg{opacity:1;color:var(--band-ink-2);width:14px;height:14px}
+.row.manual{cursor:default}
+.act{margin-left:10px;background:var(--band-ink);color:var(--band);border-radius:999px;padding:3px 11px;font-size:11.5px;font-weight:600;vertical-align:1px}
+.size{text-align:right}
+.size b{font:600 24px var(--display);letter-spacing:-.04em}
+.size small{font:600 12px var(--display);color:var(--band-ink-3);margin-left:3px}
+.meter{display:flex;gap:2px;justify-content:flex-end;margin-top:8px}
+.meter i{width:5px;height:12px;border-radius:2px;background:var(--band-line)}
+.meter i.on{background:var(--mc)}
+.more{color:var(--band-ink);font-size:12px;margin-left:8px;text-decoration:underline;text-decoration-color:var(--band-ink-3);text-underline-offset:3px}
+.details{grid-column:2 / -1;display:none;font-size:12.5px;color:var(--band-ink-2);padding-top:4px}
+.row.open .details{display:block}
+.details code{display:block;font:11.5px var(--mono);color:var(--band-ink-3);white-space:pre-wrap;word-break:break-all;margin:6px 0}
+.details .dpill{display:inline-block;margin-top:6px}
+.empty{padding:80px 20px;text-align:center;color:var(--band-ink-3)}
+.empty h3{font:600 24px var(--display);color:var(--band-ink);margin:0 0 6px;letter-spacing:-.025em}
+
+/* dock */
+.dock{position:fixed;left:50%;bottom:24px;transform:translate(-50%,160%);z-index:20;display:flex;align-items:center;gap:14px;padding:10px 10px 10px 24px;border-radius:999px;background:rgba(30,30,32,.74);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);border:1px solid rgba(255,255,255,.12);color:#fff;box-shadow:0 24px 60px -18px rgba(0,0,0,.7);transition:transform .4s cubic-bezier(.2,.9,.2,1);max-width:calc(100vw - 32px)}
+.dock.show{transform:translate(-50%,0)}
+.dock .amt{font:600 26px/1 var(--display);letter-spacing:-.04em;white-space:nowrap}
+.dock .cnt{font-size:12px;color:rgba(255,255,255,.6);margin-top:3px;white-space:nowrap}
+.dock .warn{background:var(--accent-soft);color:var(--accent-2);border:1px solid rgba(255,90,31,.4);border-radius:999px;font-size:12px;font-weight:600;padding:5px 11px;white-space:nowrap}
+.dock .warn[hidden]{display:none}
+.dock .sep{width:1px;height:32px;background:rgba(255,255,255,.14)}
+.dock .ghost{padding:11px 16px;border-radius:999px;color:rgba(255,255,255,.8);font-size:13.5px}
+.dock .ghost:hover{background:rgba(255,255,255,.08)}
+.cta{display:inline-flex;align-items:center;gap:12px;background:var(--accent);color:#fff;font-weight:600;font-size:14px;padding:8px 8px 8px 22px;border-radius:999px;white-space:nowrap}
+.cta .arrow{width:34px;height:34px;background:#fff;color:var(--accent)}
+.cta:hover{filter:brightness(1.06)}
+
+/* modal */
+.scrim{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(10,10,10,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+.scrim.show{display:flex}
+.modal{background:#fff;color:#0A0A0A;border-radius:32px;width:min(640px,100%);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 40px 90px -30px rgba(0,0,0,.6);animation:pop .25s cubic-bezier(.2,.9,.2,1)}
+@keyframes pop{from{transform:translateY(10px) scale(.98);opacity:0}}
+.mhead{padding:28px 30px 8px}
+.mhead h2{font:600 28px var(--display);letter-spacing:-.035em;margin:0}
+.mhead .sub{color:#6C6C72;margin-top:4px}
+.mbody{padding:4px 30px;overflow:auto}
+.group{margin-top:16px}
+.group h4{margin:0 0 4px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.group h4 i{width:8px;height:8px;border-radius:50%}
+.mitem{display:grid;grid-template-columns:20px 1fr auto;gap:12px;padding:11px 0;border-top:1px solid #EDEDF0;font-size:13.5px;align-items:start}
+.mitem .r{color:#8E8E93;font-size:12px}
+.mitem .r code{font:11.5px var(--mono);background:#F2F2F4;padding:1px 4px;border-radius:5px}
+.mitem .st{width:18px;height:18px;margin-top:1px;color:#C7C7CC}
+.mitem .st.ok{color:var(--safe)} .mitem .st.err{color:var(--risky)}
+.mitem .err-msg{color:var(--risky);font-size:12px}
+.mitem .num{font-weight:600;font-size:15px}
+.mfoot{padding:16px 30px 26px;display:flex;flex-direction:column;gap:12px;border-top:1px solid #EDEDF0}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#505055;cursor:pointer}
+.check[hidden]{display:none}
+.check input{margin-top:2px;accent-color:#0A0A0A;width:16px;height:16px;flex:none}
+.check.risk{color:var(--risky);font-weight:500}
+.check.risk input{accent-color:var(--risky)}
+.mbtns{display:flex;justify-content:flex-end;gap:10px;align-items:center}
+.mb{padding:12px 20px;border-radius:999px;font-weight:600;font-size:14px;border:1px solid #E2E2E5;color:#0A0A0A}
+.mb.black{background:#0A0A0A;color:#fff;border-color:#0A0A0A;display:inline-flex;align-items:center;gap:12px;padding:7px 7px 7px 20px}
+.mb.black .arrow{width:32px;height:32px;background:#fff;color:#0A0A0A}
+.mb.red{background:var(--risky);border-color:var(--risky)}
+.mb.red .arrow{color:var(--risky)}
+.mb:disabled{opacity:.35;cursor:not-allowed}
+.progress{height:6px;border-radius:6px;background:#EDEDF0;overflow:hidden}
+.progress[hidden]{display:none}
+.progress div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .3s}
+.done-num{display:flex;align-items:flex-end;gap:8px;margin:12px 0 4px;color:#0A0A0A}
+.done-num b{font:600 80px/.84 var(--display);letter-spacing:-.065em}
+.done-num small{font:600 24px var(--display);margin-bottom:4px}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:108px;transform:translate(-50%,10px);opacity:0;visibility:hidden;background:#fff;color:#0A0A0A;padding:11px 16px;border-radius:16px;font-size:13px;max-width:min(460px,calc(100vw - 32px));box-shadow:0 20px 40px -16px rgba(0,0,0,.45);transition:opacity .25s,transform .25s,visibility .25s;z-index:40}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+
+@media (max-width:1100px){ .hero{grid-template-columns:1fr} }
+@media (max-width:860px){ .pills{display:none} .who div{display:none} .bar .brand{margin-right:auto} }
+@media (max-width:760px){
+  .top-area{padding:18px 16px 30px}
+  .grid6{grid-template-columns:1fr 1fr}
+  .big .n{font-size:76px}
+  .gauge{width:150px;height:88px}
+  .band{padding:28px 16px 150px;border-radius:28px 28px 0 0}
+  .row{grid-template-columns:24px minmax(0,1fr) 92px;gap:12px;padding:14px}
+  .used,.rcell{display:none}
+  .dsearch{min-width:0;flex:1}
+  .dock .sep,.dock .ghost{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="glow" aria-hidden="true"><i class="g1"></i><i class="g2"></i><i class="g3"></i></div>
+<div class="dots" aria-hidden="true"></div>
+
+<div class="top-area">
+  <div class="bar">
+    <span class="circle dark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h11M4 17h6"/></svg></span>
+    <span class="brand">Mac Sweep</span>
+    <div class="pills" role="group" aria-label="Filter by risk" id="riskPills">
+      <button class="pill" data-risk="all" aria-pressed="true">Everything</button>
+      <button class="pill" data-risk="safe" aria-pressed="false">Safe</button>
+      <button class="pill" data-risk="caution" aria-pressed="false">Caution</button>
+      <button class="pill" data-risk="risky" aria-pressed="false">Risky</button>
+    </div>
+    <div class="status">
+      <span class="scanpill" id="scanpill" hidden><svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 3a9 9 0 1 0 9 9"/></svg><span id="scanmsg"></span></span>
+      <button class="circle" id="rescan" title="Scan again" aria-label="Scan again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg></button>
+      <button class="circle" id="quit" title="Quit Mac Sweep" aria-label="Quit Mac Sweep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button>
+      <div class="who"><span class="avatar" id="avatar">S</span><div><b id="userName">You</b><span>Home folder</span></div></div>
+    </div>
+  </div>
+
+  <section class="hero">
+    <div>
+      <h1>Storage health</h1>
+      <div class="tabs2"><span class="ghostpill">Macintosh HD</span><span class="ghostpill off" id="usedPct">Checking</span></div>
+      <div class="gauge-row">
+        <div>
+          <div class="delta" id="delta"></div>
+          <div class="big"><span class="n num" id="freeN">—</span><span class="u num" id="freeU"></span><span class="lbl" id="freeLbl">Free<br>space</span></div>
+        </div>
+        <svg class="gauge" viewBox="0 0 230 134" aria-hidden="true">
+          <path d="M18 115 A97 97 0 0 1 212 115" fill="none" stroke="var(--line)" stroke-width="16" stroke-linecap="round"/>
+          <path id="gUsed" d="M18 115 A97 97 0 0 1 212 115" fill="none" stroke="var(--ink)" stroke-width="16" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+          <path id="gSel" d="M18 115 A97 97 0 0 1 212 115" fill="none" stroke="var(--accent)" stroke-width="16" pathLength="100" stroke-dasharray="0 100"/>
+          <g class="needle" id="needle"><line x1="115" y1="115" x2="42" y2="115" stroke="var(--ink)" stroke-width="2"/><circle cx="42" cy="115" r="4" fill="var(--ink)"/></g>
+          <circle cx="115" cy="115" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="mini2">
+        <button class="sc" id="cardSafe">
+          <div class="head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17 17 7M9 7h8v8"/></svg></span></div>
+          <div class="foot"><div class="t">Safe to<br>remove</div><div class="v num" id="safeV">—</div></div>
+        </button>
+        <div class="sc">
+          <div class="head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="badge-dot" id="riskDot" hidden></span></span></div>
+          <div class="foot"><div class="t">Found<br>in total</div><div class="v num" id="totalV">—</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid6" id="widgets"></div>
+  </section>
+</div>
+
+<section class="band" id="band">
+  <div class="band-inner">
+    <div class="handle"></div>
+    <div class="band-head">
+      <h2 id="secTitle">Everything</h2>
+      <div class="count"><b class="num" id="secCount">0</b><span id="secCountLbl">items to review</span></div>
+      <div class="band-tools">
+        <label class="dsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search name or path" aria-label="Search"></label>
+        <select class="dsel" id="sort" aria-label="Sort">
+          <option value="size">Largest first</option>
+          <option value="old">Unused longest</option>
+          <option value="name">Name</option>
+          <option value="risk">Safest first</option>
+        </select>
+        <button class="dpill" id="showAll" hidden>Show all categories</button>
+        <button class="dbtn" id="selSafe">Select all safe</button>
+      </div>
+    </div>
+    <div id="banner"></div>
+    <div class="list" id="list"></div>
+  </div>
+</section>
+
+<div class="dock" id="dock" role="region" aria-label="Selection">
+  <div><div class="amt num" id="selAmt">0</div><div class="cnt" id="selCnt"></div></div>
+  <span class="warn" id="selWarn" hidden></span>
+  <span class="sep"></span>
+  <button class="ghost" id="clearSel">Clear</button>
+  <button class="cta" id="review">Review and clean<span class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17 17 7M9 7h8v8"/></svg></span></button>
+</div>
+
+<div class="scrim" id="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="mhead"><h2 id="mTitle"></h2><div class="sub" id="mSub"></div></div>
+  <div class="mbody" id="mBody"></div>
+  <div class="mfoot" id="mFoot"></div>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script nonce="__SWEEP_NONCE__">
+const TOKEN = location.hash.slice(1) || sessionStorage.getItem("macsweep-token") || "";
+sessionStorage.setItem("macsweep-token", TOKEN);
+history.replaceState(null, "", location.pathname);
+const IC = {
+  caches:'<path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  models:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  projects:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m10 12-2 2 2 2M14 12l2 2-2 2"/>',
+  docker:'<rect x="3" y="10" width="18" height="8" rx="2"/><path d="M6 10V7h3v3M10 10V7h3v3M14 10V4h3v6"/>',
+  logs:'<path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/>',
+  downloads:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  tools:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+  apps:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  system:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+};
+const CATS = [
+  {id:"caches", name:"App caches", hex:"#FF8A3D"},
+  {id:"models", name:"AI models", hex:"#8C7BFF"},
+  {id:"projects", name:"Project junk", hex:"#2FC6B8"},
+  {id:"tools", name:"Dev tools", hex:"#F5C04A"},
+  {id:"apps", name:"Apps and app data", hex:"#5BD38C"},
+  {id:"docker", name:"Docker", hex:"#3BA8FF"},
+  {id:"downloads", name:"Big files", hex:"#F25FA8"},
+  {id:"logs", name:"Logs and Trash", hex:"#B8B8BE"},
+  {id:"system", name:"System", hex:"#9AA0AE"},
+];
+const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="m5 12 5 5 9-10"/></svg>';
+const RISK_ORDER = {safe:0, caution:1, risky:2, manual:3};
+const RISK_LABEL = {safe:"Safe", caution:"Caution", risky:"Risky", manual:"Clean in app"};
+let state = {items:[], status:{}, disk:{}, docker:{}};
+let selected = new Set(), opened = new Set();
+let view = {cat:"all", risk:"all", q:"", sort:"size"};
+let polling = null, busy = false, refreshing = false;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function parts(n){ if(!n) return ["0","MB"]; const u=["B","KB","MB","GB","TB"]; let i=0; while(n>=1000&&i<4){n/=1000;i++} return [(i<2||n>=100?Math.round(n):n.toFixed(1))+"", u[i]]; }
+function fmt(n){ const [a,b]=parts(n); return a+" "+b; }
+function fmtH(n){ const [a,b]=parts(n); return `${a}<small>${b}</small>`; }
+function ago(d){ if(d==null) return ""; if(d===0) return "Today"; if(d===1) return "Yesterday"; if(d<30) return d+" days ago"; if(d<365) return Math.round(d/30)+" months ago"; return Math.round(d/365)+" yrs ago"; }
+function md(s){ return esc(s).replace(/`([^`]+)`/g,"<code>$1</code>"); }
+
+async function api(path, body){
+  const opt = {headers:{"X-Sweep-Token":TOKEN}};
+  if(body!==undefined){ opt.method="POST"; opt.headers["Content-Type"]="application/json"; opt.body=JSON.stringify(body); }
+  const response = await fetch(path, opt), result = await response.json();
+  if(!response.ok) throw new Error(result.error || "Mac Sweep couldn't complete the request.");
+  return result;
+}
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("show"),3800); }
+window.addEventListener("unhandledrejection", e=>{ e.preventDefault(); toast(e.reason.message || "Lost connection. Reopen Mac Sweep to reconnect."); });
+
+async function refresh(){
+  if(refreshing || busy) return;
+  refreshing = true;
+  try{ state = await api("/api/state"); }catch(e){ $("#scanpill").hidden=false; $("#scanmsg").textContent="Lost connection. Reopen Mac Sweep to reconnect."; return; }
+  finally{ refreshing = false; }
+  const ids = new Set(state.items.map(i=>i.id)); selected.forEach(id=>{ if(!ids.has(id)) selected.delete(id); });
+  render(); if(!state.status.running) stopPoll();
+}
+function startPoll(){ stopPoll(); polling=setInterval(refresh,600); refresh(); }
+function stopPoll(){ if(polling){clearInterval(polling); polling=null;} }
+const itemsIn = cat => state.items.filter(i=>cat==="all"||i.category===cat);
+const total = list => list.reduce((a,i)=>a+(i.size||0),0);
+const selItems = () => state.items.filter(i=>selected.has(i.id));
+const countable = () => state.items.filter(i=>i.kind!=="manual" && !i.overlaps);
+const sizeTxt = i => i.sizeUnknown ? "Size unknown" : fmt(i.size);
+
+function render(){ renderTop(); renderWidgets(); renderList(); renderDock(); }
+
+function renderTop(){
+  const d = state.disk||{}, s = state.status||{}, sel = total(selItems());
+  const [n,u] = parts(d.free); $("#freeN").textContent = n; $("#freeU").textContent = u;
+  $("#freeLbl").innerHTML = `Free of<br>${fmt(d.total)}`;
+  const usedPct = d.total ? d.used/d.total*100 : 0, selPct = d.total ? Math.min(usedPct, sel/d.total*100) : 0;
+  $("#usedPct").textContent = d.total ? Math.round(usedPct)+"% used" : "Checking";
+  $("#delta").innerHTML = sel ? `<b>+${fmt(sel)}</b> after cleaning` : "";
+  $("#gUsed").setAttribute("stroke-dasharray", `${Math.max(0,usedPct-selPct)} 100`);
+  $("#gSel").setAttribute("stroke-dasharray", `0 ${Math.max(0,usedPct-selPct)} ${selPct} 100`);
+  $("#needle").style.transform = `rotate(${(usedPct-selPct)*1.8}deg)`;
+  $("#safeV").innerHTML = fmtH(total(countable().filter(i=>i.risk==="safe")));
+  $("#totalV").innerHTML = fmtH(total(countable()));
+  const nRisky = state.items.filter(i=>i.risk==="risky").length;
+  $("#riskDot").hidden = !nRisky; $("#riskDot").textContent = nRisky;
+  $("#scanpill").hidden = !s.running && !(s.errors||[]).length; $("#scanmsg").textContent = s.running ? `${s.message}  ${Math.round((s.progress||0)*100)}%` : (s.errors||[]).length ? s.message : "";
+  $("#rescan").disabled = !!s.running || busy;
+  $("#quit").disabled = !!s.running || busy;
+  $("#quit").title = s.running || busy ? "Wait for the scan or cleanup to finish" : "Stop Mac Sweep";
+  $("#review").disabled = !!s.running || busy;
+  const nm = (state.home||"").split("/").filter(Boolean).pop() || "You";
+  $("#userName").textContent = nm; $("#avatar").textContent = nm[0].toUpperCase();
+}
+
+function renderWidgets(){
+  const html = CATS.map(c=>{
+    const list = itemsIn(c.id), sz = total(list), active = view.cat===c.id;
+    const risky = list.filter(i=>i.risk==="risky").length;
+    let val, viz;
+    if(c.id==="docker" && state.docker && !state.docker.running && !list.length){
+      val = `<b class="num">Off</b>`; viz = `<span class="sub">${state.status.running?"Checking":"Not running"}</span>`;
+    } else {
+      const [a,b] = parts(sz); val = `<b class="num">${a}</b><small>${b}</small>`;
+      const sizes = list.map(i=>i.size).sort((x,y)=>y-x).slice(0,11), mx = Math.max(1,...sizes);
+      viz = list.length > 3
+        ? `<div class="viz-bars" style="color:${active?"#fff":c.hex}">${sizes.map(s=>`<i style="height:${Math.max(12,s/mx*100)}%"></i>`).join("")}</div>`
+        : `<div class="viz-dots" style="color:${active?"#fff":"var(--ink)"}">${[0,1,2,3].map(k=>`<i class="${k<list.length?"on":""}"></i>`).join("")}</div>`;
+    }
+    return `<button class="w ${active?"active":""}" data-cat="${c.id}" style="--wc:${c.hex}" aria-pressed="${active}">
+      <div class="head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">${IC[c.id]}</svg></span>${risky?`<span class="badge-dot" title="${risky} risky">${risky}</span>`:""}<span class="arrow">${ARROW}</span></div>
+      <div class="t">${esc(c.name)}</div>
+      <div class="foot"><div><div class="val">${val}</div><div class="sub">${list.length} item${list.length===1?"":"s"}</div></div>${viz}</div>
+    </button>`;
+  }).join("");
+  const w = $("#widgets"); if(w.dataset.sig!==html){ w.innerHTML = html; w.dataset.sig = html; }
+}
+
+function filtered(){
+  let list = itemsIn(view.cat);
+  if(view.risk!=="all") list = list.filter(i=>i.risk===view.risk);
+  if(view.q){ const q=view.q.toLowerCase(); list = list.filter(i=>(i.name+" "+(i.subtitle||"")+" "+(i.display||"")+" "+(i.project||"")).toLowerCase().includes(q)); }
+  const by = { size:(a,b)=>b.size-a.size, old:(a,b)=>(b.lastUsedDays??-1)-(a.lastUsedDays??-1), name:(a,b)=>a.name.localeCompare(b.name), risk:(a,b)=>RISK_ORDER[a.risk]-RISK_ORDER[b.risk]||b.size-a.size }[view.sort];
+  return list.sort(by);
+}
+
+function renderList(){
+  const cat = CATS.find(c=>c.id===view.cat);
+  $("#secTitle").textContent = cat ? cat.name : "Everything";
+  $("#showAll").hidden = view.cat==="all";
+  const list = filtered();
+  $("#secCount").textContent = list.length;
+  $("#secCountLbl").textContent = `${list.length===1?"item":"items"}, ${fmt(total(list))}`;
+  const dk = state.docker||{};
+  let banner = "";
+  if(view.cat==="docker" && !state.status.running && !dk.running){
+    banner = `<div class="banner"><p>${esc(dk.message||"Docker isn't running.")}${dk.disk?` Its virtual disk takes ${fmt(dk.disk)} right now.`:""}</p>${dk.available?`<button class="dbtn" id="startDocker">Start Docker</button>`:""}</div>`;
+  } else if(view.cat==="docker" && dk.running && dk.disk){
+    banner = `<div class="banner"><p>Docker's virtual disk uses ${fmt(dk.disk)}. Removing images and volumes frees space inside it, and Docker Desktop hands it back to macOS over time.</p></div>`;
+  }
+  $("#banner").innerHTML = banner;
+  const el = $("#list");
+  if(!list.length){
+    el.innerHTML = state.status.running ? `<div class="empty"><h3>Scanning your Mac</h3>Items appear here as they're found.</div>`
+      : `<div class="empty"><h3>Nothing to clean here</h3>${view.q||view.risk!=="all"?"Clear the search or switch the filter back to Everything.":view.cat==="models"?"No downloaded models found. The Hugging Face, Ollama and LM Studio caches are empty, and no model weights turned up in your projects.":"This part of your Mac is already tidy."}</div>`;
+    return;
+  }
+  const max = Math.max(1,...list.map(i=>i.size));
+  el.innerHTML = list.map(i=>{
+    const c = CATS.find(x=>x.id===i.category);
+    const lit = Math.max(1, Math.round(i.size/max*10));
+    const paths = i.paths ? i.paths.slice(0,12).map(esc).join("\n") + (i.paths.length>12?`\n…and ${i.paths.length-12} more`:"") : "";
+    const [a,b] = i.sizeUnknown ? ["—",""] : parts(i.size);
+    const man = i.kind==="manual";
+    return `<div class="row ${i.risk} ${man?"manual":""} ${selected.has(i.id)?"checked":""} ${opened.has(i.id)?"open":""}" data-id="${i.id}" ${man?"":`role="checkbox" aria-checked="${selected.has(i.id)}"`} tabindex="0">
+      ${man?`<span class="chk man"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 11v6M12 7.2v.1" stroke-linecap="round"/></svg></span>`:`<span class="chk">${CHECK}</span>`}
+      <div style="min-width:0">
+        <div class="title"><strong>${esc(i.name)}</strong>${i.subtitle?`<em>${esc(i.subtitle)}</em>`:""}</div>
+        <div class="path">${esc(i.display||"")}</div>
+        <div class="reason">${md(i.reason)}${i.action?`<button class="act" data-act="${i.id}">${esc(i.action.label)}</button>`:""}<button class="more" data-more="${i.id}" aria-expanded="${opened.has(i.id)}">${opened.has(i.id)?"Less":"Details"}</button></div>
+      </div>
+      <div class="used">${i.lastUsedDays!=null?`<b>${ago(i.lastUsedDays)}</b>${i.usedLabel||"last changed"}`:""}</div>
+      <div class="rcell"><span class="rb ${i.risk}"><i></i>${RISK_LABEL[i.risk]}</span></div>
+      <div class="size"><b class="num">${a}</b><small>${b}</small>${i.sizeUnknown?`<div class="used" style="margin-top:6px">macOS doesn't report it</div>`:`<div class="meter" style="--mc:${c.hex}">${Array.from({length:10},(_,k)=>`<i class="${k<lit?"on":""}"></i>`).join("")}</div>`}</div>
+      <div class="details">
+        ${i.usedBy&&i.usedBy.length?`<div>Used by ${i.usedBy.map(esc).join(", ")}</div>`:""}
+        ${i.project?`<div>Project: ${esc(i.project)}</div>`:""}
+        ${paths?`<code>${paths}</code>`:""}
+        ${i.trashOnly?`<div>This goes to the Trash so you can restore it.</div>`:""}
+        ${i.overlaps?`<div>This folder also contains items listed in other categories, so its size isn't added to the totals.</div>`:""}
+        ${i.paths?`<button class="dpill" data-reveal="${i.id}">Show in Finder</button>`:""}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderDock(){
+  const items = selItems(), n = items.length;
+  $("#dock").classList.toggle("show", n>0 && !busy);
+  $("#selAmt").textContent = fmt(total(items));
+  $("#selCnt").textContent = n + (n===1?" item selected":" items selected");
+  const risky = items.filter(i=>i.risk==="risky").length;
+  $("#selWarn").hidden = !risky; $("#selWarn").textContent = risky + " risky";
+}
+
+function toggleRow(id){
+  const it = state.items.find(i=>i.id===id);
+  if(it && it.kind==="manual"){ opened.has(id)?opened.delete(id):opened.add(id); renderList(); toast(it.action?`Use "${it.action.label}" to clean this one.`:"This one can't be deleted from here. See the note on the item."); return; }
+  if(selected.has(id)) selected.delete(id); else { selected.add(id); if(it && it.risk==="risky") toast("Heads up: "+it.reason.replace(/`/g,"")); }
+  render();
+}
+document.addEventListener("click", e=>{
+  const w = e.target.closest(".w[data-cat]");
+  if(w){ view.cat = view.cat===w.dataset.cat ? "all" : w.dataset.cat; render(); if(view.cat!=="all") $("#band").scrollIntoView({behavior:"smooth"}); return; }
+  const pill = e.target.closest("#riskPills .pill");
+  if(pill){ view.risk = pill.dataset.risk; document.querySelectorAll("#riskPills .pill").forEach(p=>p.setAttribute("aria-pressed", p===pill)); renderList(); return; }
+  const more = e.target.closest("[data-more]");
+  if(more){ const id=more.dataset.more; opened.has(id)?opened.delete(id):opened.add(id); renderList(); return; }
+  const act = e.target.closest("[data-act]");
+  if(act){ api("/api/action",{id:act.dataset.act}); return; }
+  const rev = e.target.closest("[data-reveal]");
+  if(rev){ api("/api/reveal",{id:rev.dataset.reveal}); return; }
+  if(e.target.closest(".details")) return;
+  const row = e.target.closest(".row"); if(row){ toggleRow(row.dataset.id); return; }
+  if(e.target.id==="startDocker"){ api("/api/docker/start",{}); toast("Starting Docker Desktop. Rescan in a minute once it's up."); }
+});
+document.addEventListener("keydown", e=>{
+  if(e.key==="Tab" && $("#scrim").classList.contains("show")){
+    const controls=Array.from($("#scrim").querySelectorAll("button:not(:disabled), input:not(:disabled)")).filter(c=>c.getClientRects().length);
+    const first=controls[0], last=controls[controls.length-1];
+    if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+  }
+  if((e.key===" "||e.key==="Enter") && e.target.classList && e.target.classList.contains("row")){ e.preventDefault(); toggleRow(e.target.dataset.id); }
+  if(e.key==="Escape" && $("#scrim").classList.contains("show") && !busy) closeModal();
+});
+$("#q").addEventListener("input", e=>{ view.q=e.target.value.trim(); renderList(); });
+$("#sort").addEventListener("change", e=>{ view.sort=e.target.value; renderList(); });
+$("#showAll").addEventListener("click", ()=>{ view.cat="all"; render(); });
+function selectSafe(){ const list=filtered().filter(i=>i.risk==="safe"); list.forEach(i=>selected.add(i.id)); render(); toast(list.length?`Selected ${list.length} safe items (${fmt(total(list))})`:"No safe items in this view."); }
+$("#selSafe").addEventListener("click", selectSafe);
+$("#cardSafe").addEventListener("click", ()=>{ view.cat="all"; selectSafe(); $("#band").scrollIntoView({behavior:"smooth"}); });
+$("#clearSel").addEventListener("click", ()=>{ selected.clear(); render(); });
+$("#rescan").addEventListener("click", async ()=>{ selected.clear(); await api("/api/scan",{}); startPoll(); });
+$("#quit").addEventListener("click", async ()=>{ await api("/api/quit",{}); document.body.innerHTML='<div style="display:grid;place-items:center;height:100vh;text-align:center"><div><div style="font:600 36px var(--display);letter-spacing:-.035em">Mac Sweep has stopped</div><p style="color:#8E8E93">You can close this tab.</p></div></div>'; });
+$("#review").addEventListener("click", openReview);
+
+function closeModal(){ $("#scrim").classList.remove("show"); $("#review").focus(); }
+function openReview(){
+  if(state.status.running || busy){ toast("Wait for the scan or cleanup to finish."); return; }
+  const items = selItems().sort((a,b)=>RISK_ORDER[b.risk]-RISK_ORDER[a.risk]||b.size-a.size);
+  const risky = items.filter(i=>i.risk==="risky"), caution = items.filter(i=>i.risk==="caution"), safe = items.filter(i=>i.risk==="safe");
+  $("#mTitle").textContent = "Clean " + fmt(total(items));
+  $("#mSub").textContent = items.length + (items.length===1?" item. ":" items. ") + "Check the warnings before you go ahead.";
+  const group = (list, risk, title) => !list.length ? "" : `<div class="group"><h4><i style="background:var(--${risk})"></i>${title}</h4>${list.map(i=>`<div class="mitem" data-mid="${i.id}"><span class="st"></span><div><div><b>${esc(i.name)}</b> <span class="r">${esc(i.subtitle||"")}</span></div><div class="r">${md(i.reason)}</div><div class="err-msg"></div></div><div class="num">${sizeTxt(i)}</div></div>`).join("")}</div>`;
+  $("#mBody").innerHTML = group(risky,"risky","Risky: these could break an app or project") + group(caution,"caution","Caution: worth a second look") + group(safe,"safe","Safe: rebuilt or re-downloaded automatically");
+  const hasDl = items.some(i=>i.trashOnly);
+  $("#mFoot").innerHTML = `
+    <label class="check"><input type="checkbox" id="toTrash" checked> Move files to the Trash so I can restore them in Finder. Space is freed when the Trash is emptied. Docker items are removed directly.${hasDl?" Apps and personal files always go to the Trash.":""}</label>
+    ${risky.length?`<label class="check risk"><input type="checkbox" id="ack"> I understand the ${risky.length} risky item${risky.length>1?"s":""} may stop something from working.</label>`:""}
+    <div class="progress" id="prog" hidden><div></div></div>
+    <div class="mbtns"><button class="mb" id="mCancel">Cancel</button><button class="mb black ${risky.length?"red":""}" id="mGo" ${risky.length?"disabled":""}><span id="mGoTxt">${items.some(i=>i.kind==="docker")?"Clean selected items":"Move to Trash"}</span><span class="arrow">${ARROW}</span></button></div>`;
+  const ack=$("#ack"), go=$("#mGo"), tt=$("#toTrash");
+  if(ack) ack.addEventListener("change", ()=>go.disabled=!ack.checked);
+  tt.addEventListener("change", ()=>$("#mGoTxt").textContent = tt.checked ? "Move to Trash" : "Delete "+fmt(total(items)));
+  $("#mCancel").addEventListener("click", closeModal);
+  go.addEventListener("click", ()=>runClean(items, tt.checked, !ack || ack.checked));
+  $("#scrim").classList.add("show"); (ack||go).focus();
+}
+
+const I_SPIN='<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
+const I_OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg>';
+const I_ERR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+
+async function runClean(items, toTrash, acknowledged){
+  busy = true; stopPoll(); renderTop(); renderDock();
+  $("#mTitle").textContent = toTrash ? "Moving to Trash" : "Cleaning";
+  $("#mSub").textContent = "Keep this window open until it finishes.";
+  document.querySelectorAll(".mfoot .check").forEach(c=>c.hidden=true);
+  $("#prog").hidden=false; $("#mGo").disabled=true; $("#mCancel").disabled=true;
+  let done=0, failed=[], cleaned=0;
+  for(const it of items){
+    const m=document.querySelector(`[data-mid="${it.id}"]`), st=m.querySelector(".st");
+    st.innerHTML=I_SPIN; m.scrollIntoView({block:"nearest"});
+    let r; try{ r=await api("/api/delete",{id:it.id, trash:toTrash, acknowledged}); }catch(e){ r={ok:false,error:e.message || "Mac Sweep stopped responding."}; }
+    if(r.ok){ st.className="st ok"; st.innerHTML=I_OK; cleaned+=it.size; selected.delete(it.id);
+      const row=document.querySelector(`.row[data-id="${it.id}"]`); if(row) row.classList.add("gone");
+      state.items=state.items.filter(x=>x.id!==it.id); if(r.disk) state.disk=r.disk; renderTop(); renderWidgets();
+    } else { st.className="st err"; st.innerHTML=I_ERR; m.querySelector(".err-msg").textContent=r.error||"Couldn't remove this."; failed.push(it); }
+    done++; document.querySelector("#prog div").style.width=(done/items.length*100)+"%";
+  }
+  busy=false;
+  const all = failed.length===items.length; const [a,b]=parts(cleaned);
+  $("#mTitle").textContent = all ? "Nothing was removed" : "Cleanup finished";
+  $("#mSub").innerHTML = all ? "See the reasons below." :
+    `<div class="done-num"><b class="num">${a}</b><small class="num">${b}</small></div>processed. Files moved to Trash still use disk space; restore them in Finder or empty Trash after review. You have ${fmt(state.disk.free)} free.${failed.length?` ${failed.length} item${failed.length>1?"s":""} couldn't be removed.`:""}`;
+  $("#mFoot").innerHTML = `<div class="mbtns"><button class="mb black" id="mDone">Done<span class="arrow">${ARROW}</span></button></div>`;
+  $("#mDone").addEventListener("click", ()=>{ closeModal(); render(); }); $("#mDone").focus();
+  render();
+}
+startPoll();
+</script>
+</body>
+</html>

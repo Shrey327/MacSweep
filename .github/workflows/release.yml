@@ -1,0 +1,40 @@
+name: Build and publish release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build/publish (e.g. v1.2.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build universal app
+        run: ./build_app.sh
+
+      - name: Verify archive checksum
+        working-directory: dist
+        run: shasum -a 256 -c SHA256SUMS.txt
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/MacSweep-*.zip dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" dist/MacSweep-*.zip dist/SHA256SUMS.txt \
+              --title "Mac Sweep $TAG" --generate-notes
+          fi
